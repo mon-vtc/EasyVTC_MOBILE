@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { searchAddress, AddressSuggestion } from '../services/geo/addressAutocomplete';
 
-const DEBOUNCE_MS = 400;
+const DEBOUNCE_MS = 500;
 
-/**
- * Suggestions d'adresses en temps réel pendant la saisie (debounce 400ms).
- * `active` permet de désactiver la recherche quand le champ n'a pas le focus.
- */
 export function useAddressSearch(query: string, active: boolean) {
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [debugInfo, setDebugInfo] = useState('');
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -20,18 +17,32 @@ export function useAddressSearch(query: string, active: boolean) {
     }
 
     setIsSearching(true);
+    setDebugInfo(`recherche: "${query.trim()}"...`);
     const timer = setTimeout(async () => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
 
-      const results = await searchAddress(query, controller.signal);
-      setSuggestions(results);
-      setIsSearching(false);
+      try {
+        const results = await searchAddress(query, controller.signal);
+        if (!controller.signal.aborted) {
+          setSuggestions(results);
+          setIsSearching(false);
+          setDebugInfo(`${results.length} résultat(s) pour "${query.trim()}"`);
+        }
+      } catch (err: any) {
+        if (!controller.signal.aborted) {
+          setIsSearching(false);
+          setDebugInfo(`erreur: ${err?.message ?? 'inconnue'}`);
+        }
+      }
     }, DEBOUNCE_MS);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      abortRef.current?.abort();
+    };
   }, [query, active]);
 
-  return { suggestions, isSearching };
+  return { suggestions, isSearching, debugInfo };
 }

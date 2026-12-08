@@ -1,6 +1,6 @@
 import { searchAddress, isInServiceArea } from '../../services/geo/addressAutocomplete';
 
-describe('searchAddress (Photon)', () => {
+describe('searchAddress (Nominatim)', () => {
   const originalFetch = global.fetch;
 
   afterEach(() => {
@@ -18,66 +18,28 @@ describe('searchAddress (Photon)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('formate le label à partir des propriétés Photon et extrait lat/lon', async () => {
+  it('extrait display_name et lat/lon depuis la réponse Nominatim', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({
-        features: [
-          {
-            geometry: { coordinates: [2.3522, 48.8566] },
-            properties: {
-              housenumber: '12',
-              street: 'Rue de Rivoli',
-              city: 'Paris',
-              country: 'France',
-              countrycode: 'FR',
-            },
-          },
-        ],
-      }),
+      json: async () => ([
+        {
+          lat: '48.8566',
+          lon: '2.3522',
+          display_name: '12, Rue de Rivoli, Paris, Île-de-France, France',
+          address: { country_code: 'fr' },
+        },
+      ]),
     }) as any;
 
     const results = await searchAddress('12 rue de Rivoli');
 
     expect(results).toEqual([
-      { label: '12 Rue de Rivoli, Paris, France', latitude: 48.8566, longitude: 2.3522 },
-    ]);
-  });
-
-  it('exclut les résultats hors de la liste des pays autorisés (France + Europe)', async () => {
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        features: [
-          {
-            geometry: { coordinates: [2.402391, 48.7431683] },
-            properties: { name: 'Orly', county: 'Val-de-Marne', country: 'France', countrycode: 'FR' },
-          },
-          {
-            geometry: { coordinates: [49.2052638, 46.5995748] },
-            properties: { name: 'Орлы', country: 'Kazakhstan', countrycode: 'KZ' },
-          },
-          {
-            geometry: { coordinates: [28.315994, 57.575191] },
-            properties: { name: 'Орлы', country: 'Russie', countrycode: 'RU' },
-          },
-          {
-            geometry: { coordinates: [-6.8498, 34.0209] },
-            properties: { name: 'Agdal', city: 'Rabat', country: 'Maroc', countrycode: 'MA' },
-          },
-        ],
-      }),
-    }) as any;
-
-    const results = await searchAddress('Orly');
-
-    expect(results).toEqual([
-      { label: 'Orly, Val-de-Marne, France', latitude: 48.7431683, longitude: 2.402391 },
+      { label: '12, Rue de Rivoli, Paris, Île-de-France, France', latitude: 48.8566, longitude: 2.3522 },
     ]);
   });
 
   it('retourne un tableau vide si la réponse HTTP est en erreur', async () => {
-    global.fetch = jest.fn().mockResolvedValue({ ok: false }) as any;
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500 }) as any;
 
     const results = await searchAddress('Rabat Maroc');
 
@@ -92,18 +54,13 @@ describe('searchAddress (Photon)', () => {
     expect(results).toEqual([]);
   });
 
-  it('filtre les features sans coordonnées ou sans label exploitable', async () => {
+  it('filtre les entrées sans coordonnées valides', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({
-        features: [
-          { geometry: { coordinates: [] }, properties: { city: 'Lyon', countrycode: 'FR' } },
-          {
-            geometry: { coordinates: [4.8357, 45.7640] },
-            properties: { name: 'Bellecour', city: 'Lyon', country: 'France', countrycode: 'FR' },
-          },
-        ],
-      }),
+      json: async () => ([
+        { lat: 'invalid', lon: '2.0', display_name: 'Bad entry' },
+        { lat: '45.7640', lon: '4.8357', display_name: 'Bellecour, Lyon, France' },
+      ]),
     }) as any;
 
     const results = await searchAddress('Bellecour Lyon');

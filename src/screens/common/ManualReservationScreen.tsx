@@ -15,7 +15,7 @@ import {
   View, Text, TextInput, ScrollView, TouchableOpacity,
   StyleSheet, ActivityIndicator, KeyboardAvoidingView, Platform,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBottomInset } from '../../hooks/useSafeAreaPadding';
 import { useReservation } from '../../hooks/useReservation';
 import { useToast } from '../../hooks/useToast';
 import { useAuthStore } from '../../store/auth.store';
@@ -216,7 +216,7 @@ function ClientSection({
 // ÉCRAN PRINCIPAL
 // ══════════════════════════════════════════════════════════════════════════════
 export default function ManualReservationScreen({ navigation }: any) {
-  const insets = useSafeAreaInsets();
+  const navBarBottom = useBottomInset(12);
   const {
     booking, vehicleTypes, isSubmitting, isFetchingPrice, error, clearError,
     setOrigin, setDestination, setVehicleType,
@@ -485,7 +485,7 @@ export default function ManualReservationScreen({ navigation }: any) {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <View style={[styles.navBar, { paddingBottom: styles.navBar.paddingBottom + insets.bottom }]}>
+      <View style={[styles.navBar, { paddingBottom: navBarBottom }]}>
         <AppButton
           label={isSubmitting ? 'Création…' : 'Créer la réservation'}
           onPress={handleSubmit}
