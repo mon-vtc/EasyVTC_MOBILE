@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   StyleSheet,
@@ -54,16 +54,16 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const hideToast = () => {
+  const hideToast = useCallback(() => {
     resetTimer();
     Animated.timing(anim, {
       toValue: 0,
       duration: 200,
       useNativeDriver: true,
     }).start(() => setToast(null));
-  };
+  }, [anim]);
 
-  const showToast = ({ duration = 3000, position = 'bottom', ...options }: ToastOptions) => {
+  const showToast = useCallback(({ duration = 3000, position = 'bottom', ...options }: ToastOptions) => {
     resetTimer();
     setToast({ ...options, duration, position });
     Animated.timing(anim, {
@@ -78,7 +78,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         useNativeDriver: true,
       }).start(() => setToast(null));
     }, duration);
-  };
+  }, [anim]);
 
   const toastStyle = toast?.type ? toastTypeStyles[toast.type] : toastTypeStyles.info;
   const translateY = anim.interpolate({
@@ -87,7 +87,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   });
 
   return (
-    <ToastContext.Provider value={{ showToast, hideToast }}>
+    <ToastContext.Provider value={useMemo(() => ({ showToast, hideToast }), [showToast, hideToast])}>
       {children}
       {toast && (
         <Animated.View
